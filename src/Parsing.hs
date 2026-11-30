@@ -36,6 +36,7 @@ parseFunctionDeclaration (name@(Token _ (TIdentifier _)) : afterName) = do
   (_, afterOpenParen) <- expect TOpenParen afterName
   (params, afterParams) <- parseParameters afterOpenParen
   (_, afterCloseParen) <- expect TCloseParen afterParams
+  (_, _) <- expect TOpenBrace afterCloseParen -- don't consume the opening brace
   (body, afterBody) <- parseBlock afterCloseParen
   Right (SFunctionDeclaration name params (sBodyFromBlock body), afterBody)
  where
