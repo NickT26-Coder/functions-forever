@@ -53,7 +53,8 @@ environmentPutExisting (Environment globals scopes outputs) name value =
       -- as soon as we find the variable, update it
       Just $ (Map.insert name value curScope) : outerScopes
     else
-      tryUpdateScopes outerScopes
+      -- tack the update list of scopes onto the end
+      fmap (curScope :) (tryUpdateScopes outerScopes)
 
 type RuntimeFn a b = Environment -> a -> Either (Environment, Error) (Environment, b)
 
@@ -100,17 +101,17 @@ printImplementation env (n, args) = Left (env, Error n ("Expected " ++ show n ++
 interpret :: Environment -> [Char] -> IO Environment
 interpret env str =
   case programResult of
-    (Right (envAfter@(Environment _ _ outputs), result)) -> do
+    (Right (Environment g s outputs, result)) -> do
       mapM_ putStr outputs
       -- Only print the result if there is a value
       unless (result == VNothing)
         $ putStrLn
         $ displayValue result
-      return envAfter
+      -- reset outputs because we just printed them
+      return $ Environment g s []
     (Left (Environment g s outputs, err)) -> do
       mapM_ putStr outputs
       putStrLn $ displayError err
-      -- reset outputs because we just printed them
       return $ Environment g s []
  where
   programResult :: Either (Environment, Error) (Environment, Value)
