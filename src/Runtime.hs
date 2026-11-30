@@ -132,7 +132,7 @@ runProgram env [SExpressionStatement expr] = evaluate env expr
 runProgram env (stmt : after) = do
   (envAfter, flow) <- execute env stmt
   case flow of
-    Returned value -> Left (env, Error (stmtLineNumber stmt) "Cannot return from outside a function.")
+    Returned value -> Left (envAfter, Error (stmtLineNumber stmt) "Cannot return from outside a function.")
     Continue -> runProgram envAfter after
 
 data ExecutionFlow = Continue | Returned Value
@@ -167,7 +167,7 @@ executeIfStatement env ((Token n _), condition, trueBranch, falseBranch) = do
     (VBoolean True, _) -> execute envAfterCondition trueBranch
     (VBoolean False, Nothing) -> Right (envAfterCondition, Continue)
     (VBoolean False, Just stmt) -> execute envAfterCondition stmt
-    _ -> Left (env, Error n ("Expected condition to be a boolean value, instead got value of " ++ displayValue result))
+    _ -> Left (envAfterCondition, Error n ("Expected condition to be a boolean value, instead got value of " ++ displayValue result))
 
 executeWhileStatement :: RuntimeFn (Token, Expression, Statement) ExecutionFlow
 executeWhileStatement env (keyword, condition, loopBody) = do
@@ -179,7 +179,7 @@ executeWhileStatement env (keyword, condition, loopBody) = do
         Continue -> executeWhileStatement envAfterBody (keyword, condition, loopBody)
         Returned value -> Right (envAfterBody, Returned value)
     VBoolean False -> Right (envAfterCondition, Continue)
-    _ -> Left (env, Error (tLine keyword) ("expected boolean value, instead got a value of " ++ displayValue result))
+    _ -> Left (envAfterCondition, Error (tLine keyword) ("expected boolean value, instead got a value of " ++ displayValue result))
 
 executeReturnStatement :: RuntimeFn (Token, Expression) ExecutionFlow
 executeReturnStatement env (keyword, value) = do
@@ -226,7 +226,7 @@ evaluateAssignment env (Token n (TIdentifier target), value) = do
   let updatedEnv = environmentPutExisting envAfterValue target evaluated
   envAfterAssignment <- case updatedEnv of
     Just e -> Right $ e
-    Nothing -> Left (env, Error n ("Undefined variable '" ++ target ++ "'"))
+    Nothing -> Left (envAfterValue, Error n ("Undefined variable '" ++ target ++ "'"))
   Right (envAfterAssignment, evaluated)
 
 evaluateLogical :: RuntimeFn (Expression, Token, Expression) Value
@@ -264,7 +264,7 @@ evaluateComparison env (left, operator, right) = do
       Right (envAfterRight, VBoolean (a >= b))
     (Token _ TLessEqual, VNumber a, VNumber b) ->
       Right (envAfterRight, VBoolean (a <= b))
-    _ -> Left (envAfterLeft, Error (tLine operator) "invalid comparison")
+    _ -> Left (envAfterRight, Error (tLine operator) "invalid comparison")
 
 evaluateSum :: RuntimeFn (Expression, Token, Expression) Value
 evaluateSum env (left, operator, right) = do
@@ -275,7 +275,7 @@ evaluateSum env (left, operator, right) = do
       Right (envAfterRight, VNumber (a + b))
     (Token _ TMinus, VNumber a, VNumber b) ->
       Right (envAfterRight, VNumber (a - b))
-    _ -> Left (envAfterLeft, Error (tLine operator) "exepected number values")
+    _ -> Left (envAfterRight, Error (tLine operator) "exepected number values")
 
 evaluateProduct :: RuntimeFn (Expression, Token, Expression) Value
 evaluateProduct env (left, operator, right) = do
@@ -288,7 +288,7 @@ evaluateProduct env (left, operator, right) = do
       Left (envAfterRight, Error (tLine operator) "cant divide by zero")
     (Token _ TDivide, VNumber a, VNumber b) ->
       Right (envAfterRight, VNumber (a `quot` b))
-    _ -> Left (envAfterLeft, Error (tLine operator) "expected number values")
+    _ -> Left (envAfterRight, Error (tLine operator) "expected number values")
 
 evaluateUnary :: RuntimeFn (Token, Expression) Value
 evaluateUnary env (Token n operator, object) = do
@@ -296,17 +296,17 @@ evaluateUnary env (Token n operator, object) = do
   case (operator, objectValue) of
     (TMinus, VNumber num) -> Right (envAfterObject, VNumber $ -num)
     (TNot, VBoolean bool) -> Right (envAfterObject, VBoolean $ not bool)
-    _ -> Left (env, Error n ("Operation '" ++ getTokenName operator ++ "' not supported on value of " ++ displayValue objectValue))
+    _ -> Left (envAfterObject, Error n ("Operation '" ++ getTokenName operator ++ "' not supported on value of " ++ displayValue objectValue))
 
 evaluateCall :: RuntimeFn (Expression, Token, [Expression]) Value
 evaluateCall env (object, (Token n _), args) = do
   (envAfterObject, objectValue) <- evaluate env object
-  (Environment globals scopes printed, argValues) <- evaluateArguments envAfterObject args
+  (envAfterArgs@(Environment globals scopes printed), argValues) <- evaluateArguments envAfterObject args
   case objectValue of
     (VFunction params body) -> do
       _ <-
         if length params /= length argValues then
-          Left (envAfterObject, Error n "Incorrect number of arguments.")
+          Left (envAfterArgs, Error n "Incorrect number of arguments.")
         else
           Right ()
       let topScope = Map.fromList $ zip params argValues
@@ -316,10 +316,10 @@ evaluateCall env (object, (Token n _), args) = do
       Right (envAfterCall, returnValue)
     (VBuiltinFunction (fn)) -> do
       -- builtin functions might change globals idk
-      (Environment globalsAfter _ printedAfter, returnValue) <- fn envAfterObject (n, argValues)
+      (Environment globalsAfter _ printedAfter, returnValue) <- fn envAfterArgs (n, argValues)
       let envAfterCall = Environment globalsAfter scopes printedAfter
       Right (envAfterCall, returnValue)
-    _ -> Left (envAfterObject, Error n ("Cannot call a value of " ++ displayValue objectValue))
+    _ -> Left (envAfterArgs, Error n ("Cannot call a value of " ++ displayValue objectValue))
 
 evaluateArguments :: RuntimeFn [Expression] [Value]
 evaluateArguments env [] = Right (env, [])
