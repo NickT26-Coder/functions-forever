@@ -9,10 +9,11 @@ tokenize :: [Char] -> Either Error [Token]
 tokenize = loop 1
  where
   loop :: Int -> [Char] -> Either Error [Token]
-  loop n "" = Right [Token n TEOF]
   loop n s = do
     (token, n, s) <- getToken n s
-    tokensAfter <- loop n s
+    tokensAfter <- case token of
+      (Token _ TEOF) -> Right []
+      _ -> loop n s
     Right $ token : tokensAfter
 
 getToken :: Int -> [Char] -> Either Error (Token, Int, [Char])
