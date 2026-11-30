@@ -306,7 +306,7 @@ evaluateCall env (object, (Token n _), args) = do
     (VFunction params body) -> do
       _ <-
         if length params /= length argValues then
-          Left (env, Error n "Incorrect number of arguments.")
+          Left (envAfterObject, Error n "Incorrect number of arguments.")
         else
           Right ()
       let topScope = Map.fromList $ zip params argValues
@@ -316,10 +316,10 @@ evaluateCall env (object, (Token n _), args) = do
       Right (envAfterCall, returnValue)
     (VBuiltinFunction (fn)) -> do
       -- builtin functions might change globals idk
-      (Environment globalsAfter _ printedAfter, returnValue) <- fn env (n, argValues)
+      (Environment globalsAfter _ printedAfter, returnValue) <- fn envAfterObject (n, argValues)
       let envAfterCall = Environment globalsAfter scopes printedAfter
       Right (envAfterCall, returnValue)
-    _ -> Left (env, Error n ("Cannot call a value of " ++ displayValue objectValue))
+    _ -> Left (envAfterObject, Error n ("Cannot call a value of " ++ displayValue objectValue))
 
 evaluateArguments :: RuntimeFn [Expression] [Value]
 evaluateArguments env [] = Right (env, [])
