@@ -101,18 +101,18 @@ printImplementation env (n, args) = Left (env, Error n ("Expected 1 argument, go
 interpret :: Environment -> [Char] -> IO Environment
 interpret env str =
   case programResult of
-    (Right (Environment g s outputs, result)) -> do
+    (Right (Environment g _ outputs, result)) -> do
       mapM_ putStr $ reverse outputs
       -- Only print the result if there is a value
       unless (result == VNothing)
         $ putStrLn
         $ displayValue result
       -- reset outputs because we just printed them
-      return $ Environment g s []
-    (Left (Environment g s outputs, err)) -> do
+      return $ Environment g [] []
+    (Left (Environment g _ outputs, err)) -> do
       mapM_ putStr $ reverse outputs
       putStrLn $ displayError err
-      return $ Environment g s []
+      return $ Environment g [] []
  where
   programResult :: Either (Environment, Error) (Environment, Value)
   programResult = case (tokenize str >>= parse) of
