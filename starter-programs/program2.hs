@@ -41,7 +41,7 @@ testList = do
     let groceries = ["Milk", "Eggs", "Cereal", "Bananas"]
     putStrLn $ "Basic List " ++ show groceries
     
-    -- Unlike Python, lists are homogenous. Addiontally Strings are a list of chars [Char]
+    -- Unlike Python, lists are homogenous. Additionally, Strings are a list of chars [Char]
     -- This line would throw an error -> let mixedList = ["Apple", 2, False]
 
     -- Similar to slicing in Python, Haskell uses "ranges" to create new list quickly
