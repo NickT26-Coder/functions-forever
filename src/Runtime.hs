@@ -102,7 +102,7 @@ interpret :: Environment -> [Char] -> IO Environment
 interpret env str =
   case programResult of
     (Right (Environment g s outputs, result)) -> do
-      mapM_ putStr outputs
+      mapM_ putStr $ reverse outputs
       -- Only print the result if there is a value
       unless (result == VNothing)
         $ putStrLn
@@ -110,7 +110,7 @@ interpret env str =
       -- reset outputs because we just printed them
       return $ Environment g s []
     (Left (Environment g s outputs, err)) -> do
-      mapM_ putStr outputs
+      mapM_ putStr $ reverse outputs
       putStrLn $ displayError err
       return $ Environment g s []
  where
